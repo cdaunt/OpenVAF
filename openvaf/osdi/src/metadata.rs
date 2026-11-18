@@ -305,6 +305,7 @@ impl<'ll> OsdiCompilationUnit<'_, '_, 'll> {
 
     pub fn jacobian_entries(&self, target_data: &LLVMTargetDataRef) -> Vec<OsdiJacobianEntry> {
         let OsdiCompilationUnit { inst_data, module, .. } = self;
+        assert_eq!(module.dae_system.jacobian.len(), module.jacobian_constness.len());
         let mut jacobian_ptr_react_offset = unsafe {
             LLVMOffsetOfElement(
                 *target_data,
