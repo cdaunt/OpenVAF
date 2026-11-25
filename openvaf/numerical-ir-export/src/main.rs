@@ -153,14 +153,21 @@ fn inputs(
 fn export(input: &Path, output: &Path) -> Result<()> {
     let source = std::fs::read(input).map_err(|e| e.to_string())?;
     let input = AbsPathBuf::assert(input.canonicalize().map_err(|e| e.to_string())?);
-    let db = CompilationDB::new_fs(input, &[], &[], &[]).map_err(|e| e.to_string())?;
+    let mut db = CompilationDB::new_fs(input, &[], &[], &[]).map_err(|e| e.to_string())?;
+    // Detect lifecycle state before admitting the stateless profile. Compact
+    // semantics can turn temporal operators such as slew() into pass-throughs.
+    db.set_full_semantics_flag(true);
     let modules =
         collect_modules(&db, false, &mut ConsoleSink::new(&db)).ok_or("Verilog-A diagnostics")?;
     if modules.len() != 1 {
         return Err("exactly one module required".into());
     }
     let info = &modules[0];
-    let module = CompiledModule::new(&db, info, &mut lasso::Rodeo::default(), false, false);
+    let module =
+        CompiledModule::new(&db, info, &mut lasso::Rodeo::default(), false, false, false, false);
+    if !module.hidden_state.is_empty() {
+        return Err("hidden state requires a separate capability".into());
+    }
     if module.node_collapse.num_pairs() != 0
         || !module.dae_system.noise_sources.is_empty()
         || !module.dae_system.small_signal_parameters.is_empty()
