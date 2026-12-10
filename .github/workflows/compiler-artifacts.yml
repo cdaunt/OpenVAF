@@ -2,7 +2,7 @@ name: OSDI 0.5 compiler artifacts
 
 on:
   push:
-    branches: [mb-experimental]
+    branches: [mb-experimental-gdsf]
   pull_request:
     paths:
       - 'openvaf/**'

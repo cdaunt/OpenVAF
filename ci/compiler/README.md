@@ -5,9 +5,12 @@ constness analysis, native linker discovery and portable compiler distribution.
 This modified work is provided under the GNU GPL version 3; see `LICENSE`.
 Bug and fix record: https://github.com/cdaunt/OpenVAF/issues/2.
 
-The fork tracks upstream `mb-experimental`. The `OSDI 0.5 compiler artifacts`
-workflow builds Linux x86_64 (Ubuntu 24.04 baseline), macOS arm64/x86_64 (minimum
-macOS 13.0) and Windows x86_64 (Windows 10/Server 2022 or newer). It uploads candidates
+The fork's `mb-experimental-gdsf` branch combines `mb-experimental` with the
+numerical IR exporter. Pushes to this integration branch run the `OSDI 0.5
+compiler artifacts` workflow; matching pull requests and manual runs can also
+build candidates. The workflow builds Linux x86_64 (Ubuntu 24.04 baseline),
+macOS arm64/x86_64 (minimum macOS 13.0) and Windows x86_64 (Windows 10/Server 2022
+or newer). It uploads candidates
 for 30 days and does not publish releases. Pin a tested commit and archive
 checksum; never implicitly select the newest branch build.
 
