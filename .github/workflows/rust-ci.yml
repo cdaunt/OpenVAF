@@ -15,6 +15,7 @@ on:
       - llvm18
       - verley-macos
       - mb-experimental
+      - mb-experimental-gdsf
   pull_request:
     branches:
       - '**'
