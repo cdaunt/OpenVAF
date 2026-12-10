@@ -78,6 +78,36 @@ def check(binary, output):
     )
     assert result.returncode != 0 and not rejected.exists()
     assert b"unsupported parameter layout" in result.stderr
+
+    # Compact-model lowering can erase temporal behavior (e.g. slew becomes
+    # its input). The stateless exporter must detect and reject it instead.
+    for name, body in (
+        ("slew", "I(p,n)<+slew(V(p,n),1e3);"),
+        ("transition", "I(p,n)<+transition(V(p,n),0,1e-9);"),
+        ("last_crossing", "I(p,n)<+last_crossing(V(p,n));"),
+        ("random", "I(p,n)<+$random;"),
+        (
+            "initial_step",
+            "real x; analog begin @(initial_step) x=1; I(p,n)<+x; end",
+        ),
+    ):
+        source_text = body if name == "initial_step" else f"analog begin {body} end"
+        unsupported = output / f"unsupported_{name}.va"
+        unsupported.write_text(
+            '`include "disciplines.vams"\n'
+            "module unsupported(p,n); inout p,n; electrical p,n;\n"
+            f"{source_text} endmodule\n",
+            encoding="utf-8",
+        )
+        rejected = unsupported.with_suffix(".json")
+        result = subprocess.run(
+            [str(binary), str(unsupported), str(rejected)],
+            capture_output=True,
+            check=False,
+            timeout=30,
+        )
+        assert result.returncode != 0 and not rejected.exists(), name
+        assert b"hidden state requires a separate capability" in result.stderr, name
     return {
         "schema": data["schema"],
         "version": 1,
@@ -86,6 +116,7 @@ def check(binary, output):
         "deterministic": True,
         "relocated_source_spaces_unicode": True,
         "unsupported_rejected": True,
+        "hidden_state_rejected": True,
     }
 
 

@@ -28,6 +28,10 @@ independently validate schema/profile, bindings, references, types, control flow
 and supported preparation types before generating/executing code. Do not infer
 an unsupported capability from a numerically zero value.
 
+Lowering uses full Verilog-A semantics to detect and reject hidden state before
+export, including temporal operators and random generators. This prevents compact
+model simplifications from silently admitting history-dependent behavior.
+
 The source digest identifies the root Verilog-A file. Compiler-provided include
 content is identified by the pinned compiler source; arbitrary external include
 dependency closure is not yet captured. Producer revision is embedded from
