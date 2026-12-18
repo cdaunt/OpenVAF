@@ -1,0 +1,22 @@
+error: unexpected token ''{'; expected ';', '@', 'begin', 'case', 'for', 
+'if', 'integer', 'parameter', 'localparam', 'real', 'string', 'while', identifier or system function identifier
+  --> /parameter_arrays_unsupported.va:6:9
+  |
+5 |         valid;
+  |               - expected ';', '@', 'begin', 'case', 'for', 
+'if', 'integer', 'parameter', 'localparam', 'real', 'string', 'while', identifier or system function identifier
+6 |         '{1.0, 4.0};
+  |         ^^ unexpected token
+
+error: unsupported array expression: use a declared real parameter array with literal indexed reads
+  --> /parameter_arrays_unsupported.va:5:9
+  |
+5 |         valid;
+  |         ^^^^^ unsupported array expression: use a declared real parameter array with literal indexed reads
+
+error: unsupported array expression: use a declared real parameter array with literal indexed reads
+  --> /parameter_arrays_unsupported.va:2:26
+  |
+2 |     parameter inferred = '{1.0, 4.0};
+  |                          ^^^^^^^^^^^ unsupported array expression: use a declared real parameter array with literal indexed reads
+

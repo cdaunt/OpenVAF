@@ -416,6 +416,7 @@ pub struct Var {
 #[derive(Debug, Eq, PartialEq, Clone)]
 pub struct Param {
     pub name: Name,
+    pub array_range: Option<(i32, i32)>,
     pub ty: Option<Type>,
     pub is_local: bool,
     pub ast_id: AstId<ast::Param>,

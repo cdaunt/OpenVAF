@@ -338,6 +338,18 @@ impl Diagnostic for InferenceDiagnosticWrapped<'_> {
                         "help: indirect branch assignment requires a constraint of the form `<access> == <expr>`".to_owned()
                     ])
             }
+            InferenceDiagnostic::UnsupportedParameterArray { expr, message } => {
+                let src = self.parse.to_file_span(
+                    self.body_sm.expr_map_back[expr].as_ref().unwrap().range(),
+                    self.sm,
+                );
+                Report::error().with_message(message).with_labels(vec![Label {
+                    style: LabelStyle::Primary,
+                    file_id: src.file,
+                    range: src.range.into(),
+                    message: message.to_owned(),
+                }])
+            }
             InferenceDiagnostic::InvalidBusReference { expr } => {
                 let src = self.parse.to_file_span(
                     self.body_sm.expr_map_back[expr].as_ref().unwrap().range(),

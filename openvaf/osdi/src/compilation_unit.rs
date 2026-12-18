@@ -201,6 +201,12 @@ pub fn general_callbacks<'ll>(
         .iter()
         .map(|call| {
             let cb = match call {
+                CallBackKind::RealParamArray(len) => {
+                    fixed_real_array_callback(builder.cx, u32::from(*len), None)
+                }
+                CallBackKind::RealParamElement { len, offset } => {
+                    fixed_real_array_callback(builder.cx, *len, Some(*offset))
+                }
                 CallBackKind::SimParam => {
                     let fun = builder
                         .cx
@@ -663,4 +669,40 @@ fn print_callback<'ll>(
     //print_module_ir(cx, "Final IR after building the function");
 
     (fun, fun_ty)
+}
+
+/// Pure aggregate operations for fixed real parameter arrays. LLVM can inline these
+/// internal callbacks; MIR continues to treat the parameter as one value.
+fn fixed_real_array_callback<'ll>(
+    cx: &CodegenCx<'_, 'll>,
+    len: u32,
+    offset: Option<u32>,
+) -> CallbackFun<'ll> {
+    use llvm_sys::core::*;
+    let array_ty = cx.ty_array(cx.ty_double(), len);
+    let (args, ret) = if offset.is_some() {
+        (vec![array_ty], cx.ty_double())
+    } else {
+        (vec![cx.ty_double(); len as usize], array_ty)
+    };
+    let fun_ty = cx.ty_func(&args, ret);
+    let fun = cx.declare_int_fn(&cx.local_callback_name(), fun_ty);
+    unsafe {
+        let fun_ptr = NonNull::from(fun).as_ptr();
+        let bb = LLVMAppendBasicBlockInContext(NonNull::from(cx.llcx).as_ptr(), fun_ptr, UNNAMED);
+        let builder = LLVMCreateBuilderInContext(NonNull::from(cx.llcx).as_ptr());
+        LLVMPositionBuilderAtEnd(builder, bb);
+        let val = if let Some(offset) = offset {
+            LLVMBuildExtractValue(builder, LLVMGetParam(fun_ptr, 0), offset, UNNAMED)
+        } else {
+            let mut array = LLVMGetUndef(NonNull::from(array_ty).as_ptr());
+            for i in 0..len {
+                array = LLVMBuildInsertValue(builder, array, LLVMGetParam(fun_ptr, i), i, UNNAMED);
+            }
+            array
+        };
+        LLVMBuildRet(builder, val);
+        LLVMDisposeBuilder(builder);
+    }
+    CallbackFun::Prebuilt(BuiltCallbackFun { fun_ty, fun, state: Box::new([]), num_state: 0 })
 }

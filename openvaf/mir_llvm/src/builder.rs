@@ -364,6 +364,35 @@ impl<'ll> Builder<'_, '_, 'll> {
         then_val: &'ll llvm_sys::LLVMValue,
         else_val: &'ll llvm_sys::LLVMValue,
     ) -> &'ll llvm_sys::LLVMValue {
+        // LLVM select accepts scalars/vectors, but parameter setup also selects
+        // whole fixed arrays when inheriting instance defaults from a model.
+        let ty = llvm_sys::core::LLVMTypeOf(NonNull::from(then_val).as_ptr());
+        if llvm_sys::core::LLVMGetTypeKind(ty) == llvm_sys::LLVMTypeKind::LLVMArrayTypeKind {
+            let mut result = llvm_sys::core::LLVMGetUndef(ty);
+            for i in 0..llvm_sys::core::LLVMGetArrayLength2(ty) as u32 {
+                let a = &*llvm_sys::core::LLVMBuildExtractValue(
+                    self.llbuilder,
+                    NonNull::from(then_val).as_ptr(),
+                    i,
+                    UNNAMED,
+                );
+                let b = &*llvm_sys::core::LLVMBuildExtractValue(
+                    self.llbuilder,
+                    NonNull::from(else_val).as_ptr(),
+                    i,
+                    UNNAMED,
+                );
+                let elem = self.select(cond, a, b);
+                result = llvm_sys::core::LLVMBuildInsertValue(
+                    self.llbuilder,
+                    result,
+                    NonNull::from(elem).as_ptr(),
+                    i,
+                    UNNAMED,
+                );
+            }
+            return &*result;
+        }
         let result = llvm_sys::core::LLVMBuildSelect(
             self.llbuilder,
             NonNull::from(cond).as_ptr(),

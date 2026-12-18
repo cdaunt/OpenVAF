@@ -303,6 +303,11 @@ impl ModelInfo {
                 }
 
                 ScopeDef::Parameter(param) => {
+                    // The VerilogAE metadata interface describes scalar parameters.
+                    // Reject arrays here before entering its scalar-only backend.
+                    if matches!(param.ty(db), Type::Array { .. } | Type::EmptyArray) {
+                        bail!("VerilogAE does not support array parameter '{}'", param.name(db));
+                    }
                     let units = param
                         .get_attr(db, &ast, "units")
                         .and_then(|attr| {

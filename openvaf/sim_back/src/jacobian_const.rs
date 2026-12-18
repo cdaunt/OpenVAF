@@ -69,7 +69,11 @@ impl Taint {
             }
         }
         for (cb, uses) in cx.intern.callback_uses.iter_enumerated() {
-            if !callback_allowed(&cx.intern.callbacks[cb]) {
+            if !matches!(
+                cx.intern.callbacks[cb],
+                CallBackKind::RealParamArray(_) | CallBackKind::RealParamElement { .. }
+            ) && !callback_allowed(&cx.intern.callbacks[cb])
+            {
                 for &inst in uses {
                     // skip instructions removed from the function
                     if func.layout.inst_block(inst).is_some() {

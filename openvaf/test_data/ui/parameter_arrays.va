@@ -1,0 +1,11 @@
+module parameter_arrays;
+    parameter real valid[0:1] = '{1.0, 4};
+    parameter real short_array[0:1] = '{1.0};
+    parameter real long_array[0:1] = '{1.0, 2.0, 3.0};
+    parameter real high = valid[2];
+    parameter real low = valid[-1];
+    parameter integer index = 0;
+    parameter real dynamic_index = valid[index];
+    parameter real later_read = later[0];
+    parameter real later[0:1] = '{2.0, 3.0};
+endmodule

@@ -11,7 +11,8 @@ use hir_def::nameres::diagnostics::PathResolveError;
 use hir_def::nameres::{NatureAccess, ResolvedPath, ScopeDefItem, ScopeDefItemKind};
 use hir_def::{
     BranchId, BuiltIn, BusDecl, DefWithBodyId, Expr, ExprId, FunctionArgLoc, FunctionId,
-    LocalFunctionArgId, Lookup, NatureId, NodeId, ParamSysFun, Path, Stmt, StmtId, Type, VarId,
+    LocalFunctionArgId, Lookup, NatureId, NodeId, ParamId, ParamSysFun, Path, Stmt, StmtId, Type,
+    VarId,
 };
 use stdx::impl_from;
 use stdx::iter::zip;
@@ -77,6 +78,8 @@ pub struct InferenceResult {
     /// decomposed `(lhs, rhs)` operands of the required `lhs == rhs` constraint expression.
     pub indirect_branch_constraints: AHashMap<StmtId, (ExprId, ExprId)>,
     pub casts: AHashMap<ExprId, Type>,
+    /// Checked parameter element reads, indexed by contiguous storage offset.
+    pub parameter_elements: AHashMap<ExprId, (ParamId, u32)>,
     /// For a `laplace_*` `num`/`den` (or `zero`/`pole`) argument that is a bare reference to a
     /// module-body array variable (`coeffs` for `real [0:n] coeffs;`) rather than an array
     /// literal: the variable's expanded scalar `VarId`s, in ascending declared-index order
@@ -110,6 +113,7 @@ impl InferenceResult {
             ctx.infere_stmt(*stmt);
         }
 
+        ctx.check_array_uses();
         Arc::new(ctx.result)
     }
 }
@@ -127,6 +131,58 @@ struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    /// Arrays are not general MIR expressions. Only the supported aggregate
+    /// parameter default and the existing builtin literal-array consumers may
+    /// reach lowering. In particular, a bare parameter array must not silently
+    /// become one coefficient of a laplace operator.
+    fn check_array_uses(&mut self) {
+        // Existing type errors already prevent lowering. Avoid follow-on errors
+        // for array expressions whose types could not be established.
+        if !self.result.diagnostics.is_empty() {
+            return;
+        }
+        let mut allowed = ahash::AHashSet::new();
+        if let DefWithBodyId::ParamId(param) = self.owner {
+            if self.db.param_data(param).array_range.is_some() {
+                allowed.insert(self.db.param_exprs(param).default);
+            }
+        }
+        for (&expr, call) in &self.result.resolved_calls {
+            let Expr::Call { ref args, .. } = self.body.exprs[expr] else { continue };
+            if let ResolvedFun::BuiltIn(builtin) = call {
+                for &arg in args {
+                    let literal_consumer = matches!(
+                        builtin,
+                        BuiltIn::laplace_nd
+                            | BuiltIn::laplace_np
+                            | BuiltIn::laplace_zd
+                            | BuiltIn::laplace_zp
+                            | BuiltIn::noise_table
+                            | BuiltIn::noise_table_log
+                            | BuiltIn::zi_nd
+                            | BuiltIn::zi_np
+                            | BuiltIn::zi_zd
+                            | BuiltIn::zi_zp
+                    );
+                    if (*builtin == BuiltIn::param_given
+                        && matches!(self.body.exprs[arg], Expr::Path { .. }))
+                        || (literal_consumer && matches!(self.body.exprs[arg], Expr::Array(_)))
+                        || self.result.array_var_refs.contains_key(&arg)
+                    {
+                        allowed.insert(arg);
+                    }
+                }
+            }
+        }
+        for (expr, ty) in self.result.expr_types.iter_enumerated() {
+            if matches!(ty.to_value(), Some(Type::Array { .. } | Type::EmptyArray))
+                && !allowed.contains(&expr)
+            {
+                self.result.diagnostics.push(InferenceDiagnostic::UnsupportedParameterArray { expr, message: "unsupported array expression: use a declared real parameter array with literal indexed reads" });
+            }
+        }
+    }
+
     pub fn infere_stmt(&mut self, stmt: StmtId) {
         match self.body.stmts[stmt] {
             Stmt::Expr(expr) => {
@@ -1433,10 +1489,59 @@ impl Ctx<'_> {
         };
 
         let bus = self.find_bus(&base_name).or_else(|| self.find_var_array(&base_name));
+        let resolved = if bus.is_none() { self.resolve_path(stmt, expr, base) } else { None };
+        let param = match resolved {
+            Some(ScopeDefItem::ParamId(param)) => Some(param),
+            Some(ScopeDefItem::AliasParamId(alias)) => match self.db.resolve_alias(alias) {
+                Some(Alias::Param(param)) => Some(param),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(param) = param {
+            if let Some((start, end)) = self.db.param_data(param).array_range {
+                self.infere_expr(stmt, index);
+                let idx = match self.body.exprs[index] {
+                    Expr::Literal(Literal::Int(i)) => Some(i),
+                    Expr::UnaryOp { expr: inner, op: UnaryOp::Neg } => match self.body.exprs[inner]
+                    {
+                        Expr::Literal(Literal::Int(i)) => i.checked_neg(),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let Some(idx) = idx else {
+                    self.result.diagnostics.push(InferenceDiagnostic::UnsupportedParameterArray {
+                        expr,
+                        message: "parameter array index must be an integer literal",
+                    });
+                    return None;
+                };
+                if idx < start.min(end) || idx > start.max(end) {
+                    self.result.diagnostics.push(InferenceDiagnostic::UnsupportedParameterArray {
+                        expr,
+                        message: "parameter array index out of range",
+                    });
+                    return None;
+                }
+                self.result.parameter_elements.insert(expr, (param, start.abs_diff(idx)));
+                return Some(Ty::Param(Type::Real, param));
+            }
+            self.result.diagnostics.push(InferenceDiagnostic::UnsupportedParameterArray {
+                expr,
+                message: "indexed parameter requires an explicitly declared real array",
+            });
+            return None;
+        }
         let Some(bus) = bus else {
-            // Not a known bus/array: resolve normally so an ordinary "unresolved identifier"
-            // diagnostic is produced (e.g. for a genuine typo), rather than a bus-specific one.
-            self.resolve_path(stmt, expr, base)?;
+            // Failed resolution already diagnosed a missing identifier above;
+            // a successfully resolved scalar cannot be indexed either.
+            if resolved.is_some() {
+                self.result.diagnostics.push(InferenceDiagnostic::UnsupportedParameterArray {
+                    expr,
+                    message: "indexed reference requires a bus or a declared array",
+                });
+            }
             return None;
         };
 
@@ -1502,6 +1607,10 @@ impl Ctx<'_> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InferenceDiagnostic {
+    UnsupportedParameterArray {
+        expr: ExprId,
+        message: &'static str,
+    },
     InvalidAssignDst {
         e: ExprId,
         maybe_different_operand: Option<ast::AssignOp>,
