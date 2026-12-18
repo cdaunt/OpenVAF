@@ -151,7 +151,7 @@ impl HirInterner {
             ctx.def_output(PlaceKind::Param(param), param_val);
             param_val = new_val;
 
-            if !build_min_max {
+            if !build_min_max || matches!(ty, Type::Array { .. }) {
                 continue;
             }
 

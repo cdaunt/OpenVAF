@@ -1,0 +1,8 @@
+module parameter_arrays_unsupported;
+    parameter inferred = '{1.0, 4.0};
+    parameter real valid[0:1] = '{1.0, 4.0};
+    analog begin
+        valid;
+        '{1.0, 4.0};
+    end
+endmodule

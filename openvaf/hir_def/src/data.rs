@@ -166,6 +166,7 @@ impl VarData {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParamData {
     pub name: Name,
+    pub array_range: Option<(i32, i32)>,
     pub ty: Option<Type>,
 }
 
@@ -173,7 +174,11 @@ impl ParamData {
     pub fn param_data_query(db: &dyn HirDefDB, id: ParamId) -> Arc<ParamData> {
         let loc = id.lookup(db);
         let param = &loc.item_tree(db)[loc.id];
-        Arc::new(ParamData { name: param.name.clone(), ty: param.ty.clone() })
+        Arc::new(ParamData {
+            name: param.name.clone(),
+            ty: param.ty.clone(),
+            array_range: param.array_range,
+        })
     }
 }
 

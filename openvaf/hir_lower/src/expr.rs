@@ -56,6 +56,12 @@ impl BodyLoweringCtx<'_, '_, '_> {
                 ResolvedFun::User { func, limit } => self.lower_user_fun(func, limit, args),
                 ResolvedFun::BuiltIn(builtin) => self.lower_builtin(expr, builtin, args),
             },
+            Expr::ParameterElement { param, offset } => {
+                let Type::Array { len, .. } = param.ty(self.ctx.db) else { unreachable!() };
+                let val = self.ctx.use_param(ParamKind::Param(param));
+                let cb = self.ctx.dec_callback(CallBackKind::RealParamElement { len, offset });
+                self.ctx.ins().call1(cb, &[val])
+            }
             Expr::Array(vals) => self.lower_array(expr, vals),
             Expr::Literal(lit) => match *lit {
                 Literal::String(ref str) => self.ctx.sconst(str),
@@ -72,7 +78,9 @@ impl BodyLoweringCtx<'_, '_, '_> {
             },
         };
 
-        if let Some((src, dst)) = self.body.needs_cast(expr) {
+        if let Some((src, dst)) =
+            self.body.needs_cast(expr).filter(|(_, dst)| !matches!(dst, Type::Array { .. }))
+        {
             res = self.ctx.insert_cast(res, &src, dst)
         };
         self.ctx.set_srcloc(old_loc);
@@ -104,8 +112,23 @@ impl BodyLoweringCtx<'_, '_, '_> {
         }
     }
 
-    fn lower_array(&mut self, _expr: ExprId, _args: &[ExprId]) -> Value {
-        todo!("arrays")
+    // Inference only permits a fixed real parameter default to reach this
+    // aggregate path. Builtin literal arrays lower their elements separately.
+    fn lower_array(&mut self, _expr: ExprId, args: &[ExprId]) -> Value {
+        let vals: Vec<_> = args
+            .iter()
+            .map(|&arg| {
+                let val = self.lower_expr(arg);
+                let ty = self.resolved_ty(arg);
+                if matches!(ty, Type::Integer | Type::Bool) {
+                    self.ctx.insert_cast(val, &ty, &Type::Real)
+                } else {
+                    val
+                }
+            })
+            .collect();
+        let cb = self.ctx.dec_callback(CallBackKind::RealParamArray(args.len() as u16));
+        self.ctx.ins().call1(cb, &vals)
     }
     fn lower_bin_op(&mut self, expr: ExprId, lhs: ExprId, rhs: ExprId, op: BinaryOp) -> Value {
         let signature = self.body.get_call_signature(expr);

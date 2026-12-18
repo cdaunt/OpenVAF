@@ -105,6 +105,9 @@ pub enum SyntaxError {
         range: TextRange,
     },
 
+    UnsupportedParameterArray {
+        range: TextRange,
+    },
     RangeConstraintForNonNumericParameter {
         param: String,
         range: TextRange,
@@ -137,6 +140,7 @@ impl_display! {
         MixedModuleHead{..} => "module header contains mix of port references and port declarations";
         IllegalBodyPorts{..} => "ports declared in module head and body";
         IllegalNetType{found,..} => "{} nets are currently not supported!",found;
+        UnsupportedParameterArray{..} => "unsupported parameter array: expected one real dimension with literal bounds, a flat initializer and no constraints";
         RangeConstraintForNonNumericParameter{param,..} => "non-numeric parameter '{}' has range bounds", param;
         PortNotDeclaredInModule{name,..} => "port '{name}' was not declared in the module head";
     }

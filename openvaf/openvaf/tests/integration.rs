@@ -23,6 +23,7 @@ mod load;
 mod math;
 mod mock_sim;
 mod natures;
+mod parameter_arrays;
 mod random;
 
 fn absdelay_maxdelay_offset_test() -> Result<()> {
@@ -1359,6 +1360,8 @@ harness! {
         Test::new("string_variable_default", &string_variable_default_test),
         Test::new("hierarchy_bus_slices", &hierarchy_bus_slices_test),
         Test::new("hierarchy_variable_width_slices", &hierarchy_variable_width_slices_test),
+        Test::new("parameter_arrays", &parameter_arrays::consumer),
+        Test::new("parameter_array_diagnostics", &parameter_arrays::diagnostics),
         Test::new("jacobian_const", &jacobian_const::flags_test),
         Test::new("laplace_nd", &laplace::nd),
         Test::new("laplace_nd_array_vars", &laplace::nd_array_vars),

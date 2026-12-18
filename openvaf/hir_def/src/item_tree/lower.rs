@@ -920,10 +920,19 @@ impl Ctx {
         for param in decl.paras() {
             if let Some(name) = param.name() {
                 let ast_id = self.source_ast_id_map.ast_id(&param);
+                let array_range = param.ranges().next().and_then(|r| fold_width_range(&r));
                 let param = Param {
                     name: name.as_name(),
                     is_local: decl.localparam_token().is_some(),
-                    ty: ty.clone(),
+                    array_range,
+                    ty: if let Some((start, end)) = array_range {
+                        Some(Type::Array {
+                            ty: Box::new(ty.clone().unwrap_or(Type::Real)),
+                            len: start.abs_diff(end).saturating_add(1),
+                        })
+                    } else {
+                        ty.clone()
+                    },
                     ast_id,
                 };
                 let id = self.tree.data.parameters.push_and_get_key(param);

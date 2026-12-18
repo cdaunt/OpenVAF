@@ -622,7 +622,7 @@ impl ExprValidator<'_, '_> {
                 }
             }
 
-            Expr::Path { port: false, .. } => {
+            Expr::Path { port: false, .. } | Expr::BitSelect { .. } => {
                 match self.parent.infer.expr_types[expr] {
                     Ty::FunctionVar { arg: Some(arg), fun, .. } => {
                         let is_output = self.parent.db.function_data(fun).args[arg].is_output;
@@ -739,7 +739,7 @@ impl ExprValidator<'_, '_> {
     fn is_const_expr(&self, expr: ExprId) -> bool {
         match self.parent.body.exprs[expr] {
             Expr::Literal(_) => true,
-            Expr::Path { port: false, .. } => {
+            Expr::Path { port: false, .. } | Expr::BitSelect { .. } => {
                 matches!(self.parent.infer.expr_types[expr], Ty::Param(..))
             }
             Expr::UnaryOp { expr, .. } => self.is_const_expr(expr),

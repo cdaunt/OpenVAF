@@ -39,6 +39,13 @@ impl std::fmt::Display for RetFlag {
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum CallBackKind {
+    /// A fixed real parameter default, kept as one aggregate value through setup.
+    RealParamArray(u16),
+    /// Read one checked, literal storage offset from a real parameter array.
+    RealParamElement {
+        len: u32,
+        offset: u32,
+    },
     Print {
         kind: DisplayKind,
         arg_tys: Box<[FmtArg]>,
@@ -199,6 +206,18 @@ impl RandomGen {
 impl CallBackKind {
     pub fn signature(&self) -> FunctionSignature {
         match self {
+            CallBackKind::RealParamArray(len) => FunctionSignature {
+                name: format!("real_param_array_{len}"),
+                params: *len,
+                returns: 1,
+                has_sideeffects: false,
+            },
+            CallBackKind::RealParamElement { len, offset } => FunctionSignature {
+                name: format!("real_param_element_{len}_{offset}"),
+                params: 1,
+                returns: 1,
+                has_sideeffects: false,
+            },
             CallBackKind::SimParam => FunctionSignature {
                 name: "simparam".to_owned(),
                 params: 1,

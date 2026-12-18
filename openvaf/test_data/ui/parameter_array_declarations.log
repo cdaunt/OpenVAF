@@ -1,0 +1,42 @@
+error: unsupported parameter array: expected one real dimension with literal bounds, a flat initializer and no constraints
+  --> /parameter_array_declarations.va:2:20
+  |
+2 |     parameter real matrix[0:1][0:1] = '{'{1.0, 2.0}, '{3.0, 4.0}};
+  |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsupported parameter array declaration
+
+error: unsupported parameter array: expected one real dimension with literal bounds, a flat initializer and no constraints
+  --> /parameter_array_declarations.va:3:23
+  |
+3 |     parameter integer integers[0:1] = '{1, 4};
+  |                       ^^^^^^^^^^^^^^^^^^^^^^^ unsupported parameter array declaration
+
+error: unsupported parameter array: expected one real dimension with literal bounds, a flat initializer and no constraints
+  --> /parameter_array_declarations.va:5:20
+  |
+5 |     parameter real symbolic[0:n] = '{1.0, 4.0};
+  |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsupported parameter array declaration
+
+error: unsupported parameter array: expected one real dimension with literal bounds, a flat initializer and no constraints
+  --> /parameter_array_declarations.va:6:20
+  |
+6 |     parameter real constrained[0:1] = '{1.0, 4.0} from [0:inf];
+  |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsupported parameter array declaration
+
+error: type mismatch: expected real[0:1] value but found real[0:1][0:1] value
+  --> /parameter_array_declarations.va:2:39
+  |
+2 |     parameter real matrix[0:1][0:1] = '{'{1.0, 2.0}, '{3.0, 4.0}};
+  |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected real[0:1] value
+
+error: type mismatch: expected real value but found real[0:1] value
+  --> /parameter_array_declarations.va:5:36
+  |
+5 |     parameter real symbolic[0:n] = '{1.0, 4.0};
+  |                                    ^^^^^^^^^^^ expected real value
+
+error: type mismatch: expected real[0:1] value but found integer literal
+  --> /parameter_array_declarations.va:6:57
+  |
+6 |     parameter real constrained[0:1] = '{1.0, 4.0} from [0:inf];
+  |                                                         ^ expected real[0:1] value
+

@@ -525,6 +525,15 @@ impl Diagnostic for SyntaxError {
                     "or place all port declarations in the body ".to_owned(),
                 ])
             }
+            SyntaxError::UnsupportedParameterArray { range } => {
+                let FileSpan { range, file: file_id } = parse.to_file_span(range, &sm);
+                Report::error().with_labels(vec![Label {
+                    style: LabelStyle::Primary,
+                    file_id,
+                    range: range.into(),
+                    message: "unsupported parameter array declaration".to_owned(),
+                }])
+            }
             SyntaxError::IllegalNetType { range, .. } => {
                 let FileSpan { range, file: file_id } = parse.to_file_span(range, &sm);
                 Report::error().with_labels(vec![Label {

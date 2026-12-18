@@ -162,6 +162,9 @@ impl<'a> BodyRef<'a> {
     }
 
     pub fn get_expr(&self, expr: ExprId) -> Expr<'a> {
+        if let Some(&(param, offset)) = self.infere.parameter_elements.get(&expr) {
+            return Expr::ParameterElement { param: Parameter { id: param }, offset };
+        }
         match self.body.exprs[expr] {
             hir_def::Expr::Path { .. } | hir_def::Expr::BitSelect { .. } => {
                 Expr::Read(self.resolve_path(expr))
@@ -349,6 +352,7 @@ pub enum Expr<'a> {
     Select { cond: ExprId, then_val: ExprId, else_val: ExprId },
     Call { fun: ResolvedFun, args: &'a [ExprId] },
     Array(&'a [ExprId]),
+    ParameterElement { param: Parameter, offset: u32 },
     Literal(&'a Literal),
 }
 impl Expr<'_> {

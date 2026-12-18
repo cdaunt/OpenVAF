@@ -68,7 +68,10 @@ pub fn stub_callbacks<'ll>(
                 | CallBackKind::NoiseTable(_) => {
                     CallbackFun::Prebuilt(cx.const_callback(&[cx.ty_double()], cx.const_real(0.0)))
                 }
-                CallBackKind::Print { .. }
+                // Array parameters are rejected by ModelInfo::collect.
+                CallBackKind::RealParamArray(_)
+                | CallBackKind::RealParamElement { .. }
+                | CallBackKind::Print { .. }
                 | CallBackKind::ParamInfo(_, _)
                 | CallBackKind::BuiltinLimit { .. }
                 | CallBackKind::StoreLimit(_)

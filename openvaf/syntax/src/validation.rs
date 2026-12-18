@@ -31,6 +31,30 @@ pub(crate) fn validate(root: &SyntaxNode, errors: &mut Vec<SyntaxError>) {
 }
 
 fn validate_param(param_decl: ast::ParamDecl, errors: &mut Vec<SyntaxError>) {
+    for param in param_decl.paras() {
+        let ranges: Vec<_> = param.ranges().collect();
+        if ranges.is_empty() {
+            continue;
+        }
+        let valid = ranges.len() == 1
+            && param_decl.ty().is_some_and(|ty| ty.real_token().is_some())
+            && match (
+                ranges[0].start().and_then(|e| e.as_constexprval()),
+                ranges[0].end().and_then(|e| e.as_constexprval()),
+            ) {
+                (Some(crate::ConstExprValue::Int(a)), Some(crate::ConstExprValue::Int(b))) => {
+                    a.abs_diff(b) < u32::from(u16::MAX)
+                }
+                _ => false,
+            }
+            && param.constraints().next().is_none()
+            && matches!(param.default(), Some(Expr::ArrayExpr(ref a)) if a.exprs().all(|e| !matches!(e, Expr::ArrayExpr(_))));
+        if !valid {
+            errors.push(SyntaxError::UnsupportedParameterArray {
+                range: param.syntax().text_range(),
+            });
+        }
+    }
     let range_allowed =
         param_decl.ty().map_or(true, |ty| ty.integer_token().is_some() | ty.real_token().is_some());
     if range_allowed {

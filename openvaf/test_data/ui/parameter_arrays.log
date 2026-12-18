@@ -1,0 +1,43 @@
+error: type mismatch: expected real[0:1] value but found real[0:0] value
+  --> /parameter_arrays.va:3:39
+  |
+3 |     parameter real short_array[0:1] = '{1.0};
+  |                                       ^^^^^^ expected real[0:1] value
+
+error: type mismatch: expected real[0:1] value but found real[0:2] value
+  --> /parameter_arrays.va:4:38
+  |
+4 |     parameter real long_array[0:1] = '{1.0, 2.0, 3.0};
+  |                                      ^^^^^^^^^^^^^^^^ expected real[0:1] value
+
+error: parameter array index out of range
+  --> /parameter_arrays.va:5:27
+  |
+5 |     parameter real high = valid[2];
+  |                           ^^^^^^^^ parameter array index out of range
+
+error: parameter array index out of range
+  --> /parameter_arrays.va:6:26
+  |
+6 |     parameter real low = valid[-1];
+  |                          ^^^^^^^^^ parameter array index out of range
+
+error: parameter array index must be an integer literal
+  --> /parameter_arrays.va:8:36
+  |
+8 |     parameter real dynamic_index = valid[index];
+  |                                    ^^^^^^^^^^^^ parameter array index must be an integer literal
+
+error: definition of 'later_read' references parameter 'later' defined afterwards
+   --> /parameter_arrays.va:9:33
+   |
+ 9 |     parameter real later_read = later[0];
+   |                    -------------^^^^^^^^
+   |                    |            |
+   |                    |            illegal reference
+   |                    help: 'later_read' is defined here
+10 |     parameter real later[0:1] = '{2.0, 3.0};
+   |                    ------------------------ .. to parameter 'later' defined here
+   |
+   = help: parameters may only refer to parameters (textually) defined before them
+

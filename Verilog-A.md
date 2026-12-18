@@ -64,3 +64,30 @@ Macros can be defined on the command line. `-D NAME=VALUE` defines the macro `NA
 Random generators
 =================
 The Verilog specification IEEE-1364 specifies the random generator and the corresponding code for generating the distributions provided by Verilog/Verilog-AMS. This generator uses a 32-bit state and is not very good (just like other 32-bit state random generators). Furthermore, the approach for generating other distributions from the basic uniform random generator is quite inefficient in IEEE-1364. OpenVAF tries to improve this to some extent by mixing the resulting values, avoiding the skipping of certain combinations, and introducing better algorithms for generating other distributions. The improved generators are used by default. If you want the old IEEE-1364 generators, pass the `--ieee1364` command line option. 
+
+Fixed-size real parameter arrays
+------------------------------
+
+One-dimensional real parameter arrays support a flat assignment-pattern default
+and integer literal indices, for example:
+
+```verilog
+parameter real port_references[0:1] = '{1.0, 4.0};
+analog begin
+    I(p) <+ V(p) / port_references[0];
+    I(q) <+ V(q) / port_references[1];
+end
+```
+
+This syntax follows Accellera Verilog-AMS 2023, section 4.2.14 (assignment
+patterns). Both bounds must be integer literals (optionally negative), with at
+most 65535 elements. Ascending and descending ranges are supported; storage
+follows declaration order. Each array is one OSDI 0.5 real parameter descriptor
+with `len` equal to its element count. `access()` returns contiguous doubles;
+the given flag applies to the whole array. Model parameters and
+`(* type="instance" *)` parameters use the existing setup/default/override rules.
+
+Dynamic indexing, expression-based bounds or indices, multidimensional arrays,
+array constraints, inferred parameter arrays and whole-array expressions are
+unsupported and diagnosed. Existing literal-array builtin arguments remain
+available. This compiler support does not establish simulator array binding.
