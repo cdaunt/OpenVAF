@@ -1,4 +1,4 @@
-"""Compile positive/negative OSDI 0.5 constness regression fixtures."""
+"""Compile OSDI 0.5 constness and real parameter-array regression fixtures."""
 
 import ctypes as c
 import json
@@ -70,7 +70,18 @@ class InitializationPrefix(c.Structure):
     ]
 
 
-def initialize(library):
+class Parameter(c.Structure):
+    _fields_ = [
+        ("names", c.POINTER(c.c_char_p)),
+        ("num_alias", c.c_uint32),
+        ("description", c.c_char_p),
+        ("units", c.c_char_p),
+        ("flags", c.c_uint32),
+        ("length", c.c_uint32),
+    ]
+
+
+def initialize(library, overrides=None):
     descriptor = InitializationPrefix.in_dll(library, "OSDI_DESCRIPTORS")
     model = (c.c_double * (descriptor.model_size // 8 + 1))()
     instance = (c.c_double * (descriptor.instance_size // 8 + 1))()
@@ -88,6 +99,19 @@ def initialize(library):
         c.POINTER(SimParameters),
         c.POINTER(InitInfo),
     )
+    access = c.CFUNCTYPE(c.c_void_p, c.c_void_p, c.c_void_p, c.c_uint32, c.c_uint32)(
+        descriptor.access
+    )
+    metadata = c.cast(descriptor.param_opvar, c.POINTER(Parameter))
+    for i in range(descriptor.num_params):
+        parameter = metadata[i]
+        name = parameter.names[0].decode()
+        if overrides and name in overrides:
+            values = overrides[name]
+            assert len(values) == parameter.length
+            instance_flag = 4 if parameter.flags & (3 << 30) == (1 << 30) else 0
+            pointer = access(instance, model, i, 1 | instance_flag)
+            c.memmove(pointer, (c.c_double * len(values))(*values), 8 * len(values))
     setup_model(descriptor.setup_model)(None, model, c.byref(parameters), c.byref(info))
     assert info.num_errors == 0 and info.flags == 0, "Model initialization failed"
     setup_instance(descriptor.setup_instance)(
@@ -100,6 +124,7 @@ def initialize(library):
         c.byref(info),
     )
     assert info.num_errors == 0 and info.flags == 0, "Instance initialization failed"
+    return descriptor, model, instance
 
 
 def inspect(path, affine):
@@ -132,12 +157,47 @@ def inspect(path, affine):
     }
 
 
+def inspect_arrays(path):
+    library = c.CDLL(str(path.resolve()))
+    descriptor = InitializationPrefix.in_dll(library, "OSDI_DESCRIPTORS")
+    assert descriptor.num_nodes == descriptor.num_terminals == 2
+    metadata = c.cast(descriptor.param_opvar, c.POINTER(Parameter))
+    names = {metadata[i].names[0].decode(): i for i in range(descriptor.num_params)}
+    expected = {"model_references": [1.0, 4.0], "instance_references": [2.0, 8.0]}
+    assert set(names) == {*expected, "$mfactor"}
+    overrides = {"model_references": [0.25, 50.0], "instance_references": [7.0, 10.0]}
+    access = c.CFUNCTYPE(c.c_void_p, c.c_void_p, c.c_void_p, c.c_uint32, c.c_uint32)(
+        descriptor.access
+    )
+    for values in (expected, overrides):
+        _, model, instance = initialize(library, None if values is expected else values)
+        for name, wanted in values.items():
+            parameter = metadata[names[name]]
+            assert parameter.length == 2 and parameter.flags & 3 == 0
+            instance_flag = 4 if name == "instance_references" else 0
+            assert bool(parameter.flags & (1 << 30)) == bool(instance_flag)
+            pointer = access(instance, model, names[name], instance_flag)
+            actual = list(c.cast(pointer, c.POINTER(c.c_double * 2)).contents)
+            assert actual == wanted, (name, actual, wanted)
+    return {
+        "module": "parameter_arrays",
+        "initialized": True,
+        "defaults": expected,
+        "overrides": overrides,
+        "num_nodes": 2,
+    }
+
+
 def main():
     compiler = str(Path(sys.argv[1]).resolve())
     output = Path(sys.argv[2]).resolve()
     output.mkdir(parents=True, exist_ok=True)
     receipt = []
-    for name, affine in (("affine", True), ("nonlinear", False)):
+    for name, affine in (
+        ("affine", True),
+        ("nonlinear", False),
+        ("parameter_arrays", None),
+    ):
         artifact = output / f"{name}.osdi"
         subprocess.run(
             [
@@ -150,7 +210,9 @@ def main():
             ],
             check=True,
         )
-        receipt.append(inspect(artifact, affine))
+        receipt.append(
+            inspect_arrays(artifact) if affine is None else inspect(artifact, affine)
+        )
     (output / "metadata-check.json").write_text(json.dumps(receipt, indent=2) + "\n")
     print(json.dumps(receipt, indent=2))
 

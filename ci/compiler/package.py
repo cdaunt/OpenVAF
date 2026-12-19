@@ -47,6 +47,7 @@ def main():
     for name in (
         "affine.va",
         "nonlinear.va",
+        "parameter_arrays.va",
         "check_metadata.py",
         "numerical.va",
         "check_numerical_ir.py",
@@ -81,7 +82,7 @@ def main():
         "cargo_lock_sha256": hashlib.sha256(
             (ROOT / "Cargo.lock").read_bytes()
         ).hexdigest(),
-        "qualification": "affine and nonlinear metadata regressions only; full model-pack qualification is separate",
+        "qualification": "affine/nonlinear metadata and real parameter-array regressions; full model-pack qualification is separate",
         "github_run": os.environ.get("GITHUB_RUN_ID"),
     }
     (stage / "provenance.json").write_text(

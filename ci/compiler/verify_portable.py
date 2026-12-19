@@ -82,7 +82,7 @@ def verify(archive, hide_environment=None):
                     text=True,
                 )
             )
-            for name in ("affine.osdi", "nonlinear.osdi"):
+            for name in ("affine.osdi", "nonlinear.osdi", "parameter_arrays.osdi"):
                 if not (root / "results" / name).is_file():
                     raise RuntimeError(f"Missing portable test artifact: {name}")
         with archive.open("rb") as stream:

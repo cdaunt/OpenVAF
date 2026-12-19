@@ -11,7 +11,8 @@ compiler artifacts` workflow; matching pull requests and manual runs can also
 build candidates. The workflow builds Linux x86_64 (Ubuntu 24.04 baseline),
 macOS arm64/x86_64 (minimum macOS 13.0) and Windows x86_64 (Windows 10/Server 2022
 or newer). It uploads candidates
-for 30 days and does not publish releases. Pin a tested commit and archive
+for 30 days. Qualified archives can also be attached to a tagged prerelease
+with their source archive, SHA-256 files and portable-check receipts. Pin a tested commit and archive
 checksum; never implicitly select the newest branch build.
 
 ## Download and use
@@ -88,3 +89,13 @@ archive tests run independently of that development-test switch. Snapshot
 updates must preserve node/parameter layouts, Jacobian coordinates and all other
 flags; verify each changed constant classification against the compiler change
 and rerun without `UPDATE_EXPECT` before accepting it.
+
+## Fixed-size real parameter arrays
+
+The compiler supports fixed-size one-dimensional real parameter arrays with
+literal element reads and contiguous OSDI storage. The metadata and relocated
+archive checks compile `parameter_arrays.va` and verify complete-array defaults
+and overrides for both model- and instance-scoped parameters. The fixture retains
+two circuit nodes: reference parameters add no circuit unknowns. General array
+syntax, array range constraints and simulation-host transport require separate
+support; consult `Verilog-A.md` for the supported syntax.

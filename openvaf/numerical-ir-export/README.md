@@ -2,7 +2,7 @@
 
 `cargo build --locked --release -p openvaf-numerical-ir` builds the companion CLI.
 It uses the compiler's typed model lowering, emitting no Rust or other host
-language fragments. It has no dependency on BOSDI or Circulox. This compiler
+language fragments. It has no simulation-host dependency. This compiler
 extension is distributed under GPL-3.0-only with the compiler source.
 
 ```sh

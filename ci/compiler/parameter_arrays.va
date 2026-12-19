@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-only
+`include "disciplines.vams"
+module parameter_arrays(p,q);
+    inout p,q;
+    electrical p,q;
+    parameter real model_references[0:1] = '{1.0,4.0};
+    (* type="instance" *) parameter real instance_references[0:1] = '{2.0,8.0};
+    analog begin
+        I(p) <+ V(p)/(model_references[0]+instance_references[0]);
+        I(q) <+ V(q)/(model_references[1]+instance_references[1]);
+    end
+endmodule
